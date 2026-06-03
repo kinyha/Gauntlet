@@ -57,6 +57,24 @@ start http://localhost:8080
 
 Живой стакан движка: `http://localhost:8081/actuator/book`.
 
+### Модель конкурентности матчера (переключаемая)
+
+Движок умеет работать в двух режимах (`MATCHING_STRATEGY`, по умолчанию `single-writer`):
+
+| Режим | Что делает | Зачем |
+|---|---|---|
+| `single-writer` | стакан мутируется без локов | прод-вариант: порядок гарантирует партиция Kafka + `concurrency=1` |
+| `locked` | каждая операция под `ReentrantLock` | наивный baseline; время ожидания лока пишется в метрику `matching.lock.wait` |
+
+```powershell
+$env:MATCHING_STRATEGY="locked"; ./gradlew :matching-engine:bootRun
+# метрики: http://localhost:8081/actuator/metrics/matching.match
+#          http://localhost:8081/actuator/metrics/matching.lock.wait
+```
+
+Это «учебный приём» под собес: показать contention на `locked`, затем убрать локи
+переходом на single-writer per partition и сравнить latency (`matching.match`).
+
 ## Тесты
 
 ```powershell
