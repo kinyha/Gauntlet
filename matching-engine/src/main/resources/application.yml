@@ -1,0 +1,38 @@
+spring:
+  application:
+    name: matching-engine
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      group-id: matching-engine
+      auto-offset-reset: earliest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.gauntlet.common.events"
+        spring.json.value.default.type: "com.gauntlet.common.events.Order"
+        spring.json.use.type.headers: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        enable.idempotence: true
+        acks: all
+
+gauntlet:
+  matching:
+    instrument: GLT
+    snapshot-depth: 10
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: health,info,book
+
+server:
+  port: 8081
+
+logging:
+  level:
+    com.gauntlet: INFO

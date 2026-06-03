@@ -1,0 +1,7 @@
+rootProject.name = 'gauntlet-service'
+
+include 'common'
+include 'market-feed'
+include 'bots'
+include 'matching-engine'
+include 'dashboard'

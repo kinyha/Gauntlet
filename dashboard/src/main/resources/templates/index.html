@@ -1,0 +1,101 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title>Gauntlet — Arena</title>
+    <style>
+        :root { --bid: #1f8b4c; --ask: #c0392b; --bg: #0e1116; --panel: #161b22; --fg: #e6edf3; --muted: #8b949e; }
+        * { box-sizing: border-box; }
+        body { margin: 0; font: 14px/1.4 "SF Mono", Consolas, monospace; background: var(--bg); color: var(--fg); }
+        header { padding: 14px 20px; border-bottom: 1px solid #21262d; display: flex; align-items: baseline; gap: 12px; }
+        header h1 { font-size: 18px; margin: 0; letter-spacing: 1px; }
+        header .meta { color: var(--muted); font-size: 12px; }
+        .grid { display: grid; grid-template-columns: 1fr 1fr 1.2fr; gap: 16px; padding: 16px 20px; }
+        .panel { background: var(--panel); border: 1px solid #21262d; border-radius: 8px; padding: 12px 14px; }
+        .panel h2 { font-size: 12px; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; letter-spacing: 1px; }
+        table { width: 100%; border-collapse: collapse; }
+        th, td { text-align: right; padding: 3px 6px; }
+        th { color: var(--muted); font-weight: normal; border-bottom: 1px solid #21262d; }
+        td:first-child, th:first-child { text-align: left; }
+        .ask td { color: var(--ask); }
+        .bid td { color: var(--bid); }
+        .pos { color: var(--bid); }
+        .neg { color: var(--ask); }
+        .tape td { color: var(--fg); }
+    </style>
+</head>
+<body>
+<header>
+    <h1>GAUNTLET</h1>
+    <span class="meta">arena · <span id="instrument">—</span> · book v<span id="version">0</span></span>
+</header>
+
+<div class="grid">
+    <section class="panel">
+        <h2>Order Book</h2>
+        <table>
+            <thead><tr><th>Price</th><th>Qty</th><th>Side</th></tr></thead>
+            <tbody id="asks"></tbody>
+            <tbody id="bids"></tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>Trade Tape</h2>
+        <table>
+            <thead><tr><th>Time</th><th>Price</th><th>Qty</th><th>Buyer</th><th>Seller</th></tr></thead>
+            <tbody id="tape"></tbody>
+        </table>
+    </section>
+
+    <section class="panel">
+        <h2>Leaderboard (P&amp;L)</h2>
+        <table>
+            <thead><tr><th>Bot</th><th>Position</th><th>Cash</th><th>P&amp;L</th></tr></thead>
+            <tbody id="leaderboard"></tbody>
+        </table>
+    </section>
+</div>
+
+<script th:inline="none">
+    const fmt = (n) => Number(n).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
+    const time = (ts) => new Date(ts).toLocaleTimeString();
+
+    function renderBook(book) {
+        document.getElementById('instrument').textContent = book.instrument;
+        document.getElementById('version').textContent = book.version;
+        const asks = document.getElementById('asks');
+        const bids = document.getElementById('bids');
+        // asks shown best (lowest) at the bottom, so reverse for a classic ladder
+        asks.innerHTML = [...book.asks].reverse().map(l =>
+            `<tr class="ask"><td>${fmt(l.price)}</td><td>${l.qty}</td><td>ASK</td></tr>`).join('');
+        bids.innerHTML = book.bids.map(l =>
+            `<tr class="bid"><td>${fmt(l.price)}</td><td>${l.qty}</td><td>BID</td></tr>`).join('');
+    }
+
+    function addTrade(t) {
+        const tape = document.getElementById('tape');
+        const row = document.createElement('tr');
+        row.className = 'tape';
+        row.innerHTML = `<td>${time(t.ts)}</td><td>${fmt(t.price)}</td><td>${t.qty}</td>` +
+            `<td>${t.buyBotId}</td><td>${t.sellBotId}</td>`;
+        tape.prepend(row);
+        while (tape.children.length > 50) tape.removeChild(tape.lastChild);
+    }
+
+    function renderLeaderboard(rows) {
+        document.getElementById('leaderboard').innerHTML = rows.map(r => {
+            const cls = r.pnl >= 0 ? 'pos' : 'neg';
+            return `<tr><td>${r.botId}</td><td>${r.position}</td><td>${fmt(r.cash)}</td>` +
+                `<td class="${cls}">${fmt(r.pnl)}</td></tr>`;
+        }).join('');
+    }
+
+    const es = new EventSource('/stream');
+    es.addEventListener('book', e => renderBook(JSON.parse(e.data)));
+    es.addEventListener('trade', e => addTrade(JSON.parse(e.data)));
+    es.addEventListener('trades', e => JSON.parse(e.data).reverse().forEach(addTrade));
+    es.addEventListener('leaderboard', e => renderLeaderboard(JSON.parse(e.data)));
+</script>
+</body>
+</html>

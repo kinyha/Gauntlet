@@ -1,0 +1,34 @@
+spring:
+  application:
+    name: bots
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    consumer:
+      auto-offset-reset: latest
+      key-deserializer: org.apache.kafka.common.serialization.StringDeserializer
+      value-deserializer: org.springframework.kafka.support.serializer.JsonDeserializer
+      properties:
+        spring.json.trusted.packages: "com.gauntlet.common.events"
+        spring.json.value.default.type: "com.gauntlet.common.events.Quote"
+        spring.json.use.type.headers: false
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        enable.idempotence: true
+        acks: all
+
+gauntlet:
+  bots:
+    instrument: GLT
+    qty: 5
+    mean-reversion:
+      window: 20
+      band: 0.75
+
+server:
+  port: 8082
+
+logging:
+  level:
+    com.gauntlet: INFO

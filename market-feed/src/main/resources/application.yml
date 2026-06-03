@@ -1,0 +1,22 @@
+spring:
+  application:
+    name: market-feed
+  kafka:
+    bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
+    producer:
+      key-serializer: org.apache.kafka.common.serialization.StringSerializer
+      value-serializer: org.springframework.kafka.support.serializer.JsonSerializer
+      properties:
+        enable.idempotence: true
+        acks: all
+
+gauntlet:
+  feed:
+    instrument: GLT
+    base-price: 100.00
+    volatility: 0.50
+    interval-ms: 500
+
+logging:
+  level:
+    com.gauntlet: INFO

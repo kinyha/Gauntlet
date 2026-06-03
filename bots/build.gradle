@@ -1,0 +1,11 @@
+plugins {
+    id 'org.springframework.boot'
+}
+
+dependencies {
+    implementation project(':common')
+    implementation 'org.springframework.boot:spring-boot-starter'
+    implementation 'org.springframework.kafka:spring-kafka'
+    // spring-kafka's JsonSerializer/JsonDeserializer needs jackson-databind.
+    implementation 'com.fasterxml.jackson.core:jackson-databind'
+}
