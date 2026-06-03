@@ -1,7 +1,1 @@
-rootProject.name = 'gauntlet-service'
-
-include 'common'
-include 'market-feed'
-include 'bots'
-include 'matching-engine'
-include 'dashboard'
+rootProject.name = 'gauntlet-playground'

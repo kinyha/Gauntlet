@@ -1,47 +1,30 @@
+// Learning canvas. Raw Apache Kafka clients (no Spring) so the mechanics are visible:
+// KafkaProducer / KafkaConsumer, the poll loop, properties, (de)serialization.
 plugins {
     id 'java'
-    id 'org.springframework.boot' version '3.4.1' apply false
-    id 'io.spring.dependency-management' version '1.1.7'
 }
 
-allprojects {
-    group = 'com.gauntlet'
-    version = '0.1.0'
+repositories {
+    mavenCentral()
+}
 
-    repositories {
-        mavenCentral()
+java {
+    toolchain {
+        languageVersion = JavaLanguageVersion.of(21)
     }
 }
 
-subprojects {
-    apply plugin: 'java'
-    apply plugin: 'io.spring.dependency-management'
+dependencies {
+    implementation 'org.apache.kafka:kafka-clients:3.8.1'
+    implementation 'org.slf4j:slf4j-simple:2.0.16'
+}
 
-    java {
-        toolchain {
-            languageVersion = JavaLanguageVersion.of(21)
-        }
-    }
-
-    // Import the Spring Boot BOM so versions are managed even in non-boot modules (common).
-    dependencyManagement {
-        imports {
-            mavenBom org.springframework.boot.gradle.plugin.SpringBootPlugin.BOM_COORDINATES
-        }
-    }
-
-    // -parameters is required so Jackson can map record components by name when
-    // deserializing JSON events coming off Kafka.
-    tasks.withType(JavaCompile).configureEach {
-        options.compilerArgs << '-parameters'
-        options.encoding = 'UTF-8'
-    }
-
-    dependencies {
-        testImplementation 'org.springframework.boot:spring-boot-starter-test'
-    }
-
-    test {
-        useJUnitPlatform()
-    }
+// Run any class that has a main():
+//   ./gradlew runClass -Pm=playground.k1.ProducerApp
+tasks.register('runClass', JavaExec) {
+    group = 'application'
+    description = 'Run a main class: ./gradlew runClass -Pm=<fully.qualified.ClassName>'
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = providers.gradleProperty('m').orElse('SET_-Pm=<ClassName>')
+    standardInput = System.in
 }

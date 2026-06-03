@@ -1,18 +1,19 @@
-# Infra for local development: single-node Kafka (KRaft, no Zookeeper) + Postgres.
-# The four Spring Boot services run on the host (./gradlew :<module>:bootRun) and
-# connect to localhost:9092 / localhost:5432.
+# Learning infra: single-node Kafka (KRaft) + kafka-ui to SEE topics, partitions,
+# consumer groups and lag while you experiment.
+#   docker compose up -d
+#   Kafka:    localhost:9092   (from your code on the host)
+#   kafka-ui: http://localhost:8090
 
 services:
   kafka:
     image: apache/kafka:3.8.1
-    container_name: gauntlet-kafka
+    container_name: playground-kafka
     ports:
       - "9092:9092"
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      # Two broker listeners: HOST for services on the host (localhost:9092),
-      # DOCKER for containers inside the compose network (kafka:29092, e.g. kafka-ui).
+      # HOST listener for your code on the host; DOCKER listener for kafka-ui in the network.
       KAFKA_LISTENERS: HOST://0.0.0.0:9092,DOCKER://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093
       KAFKA_ADVERTISED_LISTENERS: HOST://localhost:9092,DOCKER://kafka:29092
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -33,33 +34,13 @@ services:
 
   kafka-ui:
     image: provectuslabs/kafka-ui:latest
-    container_name: gauntlet-kafka-ui
+    container_name: playground-kafka-ui
     ports:
-      - "8090:8080"   # browse topics/messages/consumer groups at http://localhost:8090
+      - "8090:8080"
     environment:
-      KAFKA_CLUSTERS_0_NAME: gauntlet
+      KAFKA_CLUSTERS_0_NAME: playground
       KAFKA_CLUSTERS_0_BOOTSTRAPSERVERS: kafka:29092
       DYNAMIC_CONFIG_ENABLED: "true"
     depends_on:
       kafka:
         condition: service_healthy
-
-  postgres:
-    image: postgres:16
-    container_name: gauntlet-postgres
-    ports:
-      - "5433:5432"   # 5433 on host to avoid clashing with a native Postgres on 5432
-    environment:
-      POSTGRES_DB: gauntlet
-      POSTGRES_USER: gauntlet
-      POSTGRES_PASSWORD: gauntlet
-    volumes:
-      - pgdata:/var/lib/postgresql/data
-    healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U gauntlet -d gauntlet"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
-volumes:
-  pgdata:
