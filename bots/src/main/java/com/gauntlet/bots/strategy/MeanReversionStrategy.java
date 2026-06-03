@@ -3,8 +3,6 @@ package com.gauntlet.bots.strategy;
 import com.gauntlet.common.events.Order;
 import com.gauntlet.common.events.Quote;
 import com.gauntlet.common.events.Side;
-import org.springframework.beans.factory.annotation.Value;
-import org.springframework.stereotype.Component;
 
 import java.math.BigDecimal;
 import java.util.ArrayDeque;
@@ -15,7 +13,6 @@ import java.util.Optional;
  * Mean reversion: when price strays far above its moving average, sell (expecting a
  * pull-back); when far below, buy. Prices marketably so it crosses the resting book.
  */
-@Component
 public class MeanReversionStrategy extends AbstractStrategy {
 
     private final int window;
@@ -23,10 +20,7 @@ public class MeanReversionStrategy extends AbstractStrategy {
     private final Deque<BigDecimal> prices = new ArrayDeque<>();
     private BigDecimal sum = BigDecimal.ZERO;
 
-    public MeanReversionStrategy(@Value("${gauntlet.bots.instrument:GLT}") String instrument,
-                                 @Value("${gauntlet.bots.qty:5}") long qty,
-                                 @Value("${gauntlet.bots.mean-reversion.window:20}") int window,
-                                 @Value("${gauntlet.bots.mean-reversion.band:0.75}") BigDecimal band) {
+    public MeanReversionStrategy(String instrument, long qty, int window, BigDecimal band) {
         super("mean-reversion", instrument, qty);
         this.window = window;
         this.band = band;

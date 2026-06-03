@@ -76,6 +76,17 @@ $env:MATCHING_STRATEGY="locked"; ./gradlew :matching-engine:bootRun
 Это «учебный приём» под собес: показать contention на `locked`, затем убрать локи
 переходом на single-writer per partition и сравнить latency (`matching.match`).
 
+### Конфиг ботов в Postgres
+
+Параметры стратегий лежат в таблице `bot_config` (`bot_id`, `strategy`, `qty`,
+`params jsonb`, `enabled`) — миграция `V2` (владелец схемы — `dashboard`). Сервис `bots`
+читает её при старте (read-only) и строит стратегии из неё; если БД недоступна — откат
+на дефолты из `application.yml`. Поменять, например, окно SMA можно прямо в БД:
+
+```sql
+UPDATE bot_config SET params = '{"window":"30","band":"1.0"}' WHERE bot_id='mean-reversion';
+```
+
 ## Тесты
 
 ```powershell
