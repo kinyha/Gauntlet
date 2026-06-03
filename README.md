@@ -56,6 +56,7 @@ start http://localhost:8080
 ```
 
 Живой стакан движка: `http://localhost:8081/actuator/book`.
+Инспекция Kafka (топики, сообщения, consumer groups): `http://localhost:8090` (kafka-ui).
 
 ### Модель конкурентности матчера (переключаемая)
 
