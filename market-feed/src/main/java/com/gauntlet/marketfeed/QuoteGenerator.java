@@ -12,10 +12,6 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.concurrent.ThreadLocalRandom;
 
-/**
- * Generates a synthetic quote stream via a bounded random walk and publishes
- * each tick to the {@code market-data} topic, keyed by instrument.
- */
 @Component
 public class QuoteGenerator {
 
@@ -35,7 +31,7 @@ public class QuoteGenerator {
     @Scheduled(fixedRateString = "${gauntlet.feed.interval-ms}")
     public void tick() {
         // Random walk: nudge the price by +/- volatility, pulled gently toward base price.
-        double drift = (props.basePrice().doubleValue() - lastPrice.doubleValue()) * 0.01;
+        double drift = (props.basePrice().doubleValue() - lastPrice.doubleValue()) * 0.001;
         double step = ThreadLocalRandom.current().nextDouble(-props.volatility(), props.volatility());
         BigDecimal next = lastPrice.add(BigDecimal.valueOf(drift + step))
                 .setScale(2, RoundingMode.HALF_UP);

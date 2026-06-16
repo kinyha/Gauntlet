@@ -8,10 +8,8 @@ import java.math.BigDecimal;
 import java.math.RoundingMode;
 import java.util.UUID;
 
-/** Shared helpers for strategies. */
 public abstract class AbstractStrategy implements Strategy {
 
-    /** How far through the mid a marketable order is priced, to ensure it crosses. */
     protected static final BigDecimal MARKETABLE_OFFSET = new BigDecimal("0.50");
 
     private final String botId;

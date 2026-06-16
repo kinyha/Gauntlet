@@ -23,10 +23,7 @@ gauntlet:
   matching:
     instrument: GLT
     snapshot-depth: 10
-    # Concurrency model: single-writer (lock-free, default) | locked (naive baseline for benchmarking)
-    strategy: ${MATCHING_STRATEGY:single-writer}
-    # Listener threads. Keep at 1 for single-writer correctness; raise only with the
-    # locked strategy + multiple `orders` partitions to demonstrate lock contention.
+    # Single-writer correctness: exactly one listener thread mutates the book.
     concurrency: ${MATCHING_CONCURRENCY:1}
 
 management:

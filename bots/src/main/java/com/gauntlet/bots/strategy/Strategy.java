@@ -5,7 +5,6 @@ import com.gauntlet.common.events.Quote;
 
 import java.util.Optional;
 
-/** A trading strategy: turns an incoming quote into an optional order. */
 public interface Strategy {
 
     String botId();

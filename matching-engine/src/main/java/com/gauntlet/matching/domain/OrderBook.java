@@ -17,18 +17,7 @@ import java.util.Map;
 import java.util.TreeMap;
 import java.util.UUID;
 
-/**
- * A price-time-priority limit order book for a single instrument.
- *
- * <p>NOT thread-safe by design: it is owned exclusively by one matcher thread
- * (single-writer per instrument). Ordering of incoming orders is guaranteed by
- * the Kafka partition, so no locks are needed on the book itself.
- *
- * <ul>
- *   <li>bids: price -&gt; FIFO queue, ordered so the best (highest) price is first.</li>
- *   <li>asks: price -&gt; FIFO queue, ordered so the best (lowest) price is first.</li>
- * </ul>
- */
+
 public final class OrderBook {
 
     private final String instrument;
@@ -113,7 +102,6 @@ public final class OrderBook {
                 System.currentTimeMillis());
     }
 
-    /** Builds an immutable top-{@code depth} snapshot of the current book. */
     public BookSnapshot snapshot(int depth) {
         return new BookSnapshot(
                 instrument,
