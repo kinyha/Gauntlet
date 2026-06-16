@@ -8,7 +8,4 @@ dependencies {
     implementation 'org.springframework.kafka:spring-kafka'
     // spring-kafka's JsonSerializer/JsonDeserializer needs jackson-databind.
     implementation 'com.fasterxml.jackson.core:jackson-databind'
-    // Read bot strategy config from Postgres (read-only; dashboard owns the schema/migrations).
-    implementation 'org.springframework.boot:spring-boot-starter-jdbc'
-    runtimeOnly 'org.postgresql:postgresql'
 }

@@ -9,16 +9,10 @@ import java.util.List;
 /**
  * Concurrency strategy around the {@link com.gauntlet.matching.domain.OrderBook}.
  *
- * <p>Two implementations exist so the throughput/latency trade-off can be demonstrated:
- * <ul>
- *   <li>{@link LockedMatchingStrategy} — the "naive" baseline: every book operation runs
- *       under a {@link java.util.concurrent.locks.ReentrantLock}. Correct even if multiple
- *       matcher threads share the book, but pays lock-acquisition cost (contention).</li>
- *   <li>{@link SingleWriterMatchingStrategy} — no locks at all. Correctness relies on the
- *       book being touched by a single thread, which the Kafka partition guarantees
- *       (one partition per instrument + listener concurrency 1). The senior-level move:
- *       "removed the locks by going single-writer per partition".</li>
- * </ul>
+ * <p>{@link SingleWriterMatchingStrategy} — no locks at all. Correctness relies on the
+ * book being touched by a single thread, which the Kafka partition guarantees (one
+ * partition per instrument + listener concurrency 1): "removed the locks by going
+ * single-writer per partition".
  */
 public interface MatchingStrategy {
 

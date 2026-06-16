@@ -1,6 +1,5 @@
 package com.gauntlet.bots;
 
-import com.gauntlet.bots.strategy.MeanReversionStrategy;
 import com.gauntlet.bots.strategy.MomentumStrategy;
 import com.gauntlet.bots.strategy.RandomStrategy;
 import com.gauntlet.bots.strategy.Strategy;
@@ -25,27 +24,19 @@ public class BotListeners {
 
     private final KafkaTemplate<String, Object> kafka;
     private final MomentumStrategy momentum;
-    private final MeanReversionStrategy meanReversion;
     private final RandomStrategy random;
 
     public BotListeners(KafkaTemplate<String, Object> kafka,
                         MomentumStrategy momentum,
-                        MeanReversionStrategy meanReversion,
                         RandomStrategy random) {
         this.kafka = kafka;
         this.momentum = momentum;
-        this.meanReversion = meanReversion;
         this.random = random;
     }
 
     @KafkaListener(topics = Topics.MARKET_DATA, groupId = "bot-momentum")
     public void momentum(Quote quote) {
         trade(momentum, quote);
-    }
-
-    @KafkaListener(topics = Topics.MARKET_DATA, groupId = "bot-mean-reversion")
-    public void meanReversion(Quote quote) {
-        trade(meanReversion, quote);
     }
 
     @KafkaListener(topics = Topics.MARKET_DATA, groupId = "bot-random")

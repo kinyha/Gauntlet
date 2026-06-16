@@ -1,7 +1,6 @@
 package com.gauntlet.matching.engine;
 
 import com.gauntlet.matching.domain.OrderBook;
-import io.micrometer.core.instrument.MeterRegistry;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.beans.factory.annotation.Value;
@@ -9,11 +8,10 @@ import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 
 /**
- * Wires the order book and selects the matching strategy at startup.
+ * Wires the order book and the single-writer matching strategy.
  *
- * <p>Switch via {@code gauntlet.matching.strategy} = {@code single-writer} (default) or
- * {@code locked}. The "locked" variant is the naive baseline kept for benchmarking the
- * cost of lock contention against the lock-free single-writer design.
+ * <p>The book is mutated by exactly one thread (Kafka partition-per-instrument + listener
+ * concurrency 1), so the strategy is lock-free.
  */
 @Configuration
 public class MatchingConfig {
@@ -26,16 +24,9 @@ public class MatchingConfig {
     }
 
     @Bean
-    public MatchingStrategy matchingStrategy(OrderBook book,
-                                             MeterRegistry registry,
-                                             @Value("${gauntlet.matching.strategy:single-writer}") String strategy) {
-        MatchingStrategy chosen = switch (strategy.toLowerCase()) {
-            case "locked" -> new LockedMatchingStrategy(book, registry);
-            case "single-writer" -> new SingleWriterMatchingStrategy(book);
-            default -> throw new IllegalArgumentException(
-                    "Unknown gauntlet.matching.strategy '" + strategy + "' (use single-writer|locked)");
-        };
-        log.info("matching strategy = {}", chosen.name());
-        return chosen;
+    public MatchingStrategy matchingStrategy(OrderBook book) {
+        MatchingStrategy strategy = new SingleWriterMatchingStrategy(book);
+        log.info("matching strategy = {}", strategy.name());
+        return strategy;
     }
 }

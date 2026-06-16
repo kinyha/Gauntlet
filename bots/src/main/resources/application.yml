@@ -1,13 +1,6 @@
 spring:
   application:
     name: bots
-  datasource:
-    url: ${DB_URL:jdbc:postgresql://localhost:5433/gauntlet}
-    username: ${DB_USER:gauntlet}
-    password: ${DB_PASSWORD:gauntlet}
-    hikari:
-      # Don't fail bot startup if Postgres is down — BotConfigService falls back to yml defaults.
-      initialization-fail-timeout: 0
   kafka:
     bootstrap-servers: ${KAFKA_BOOTSTRAP:localhost:9092}
     consumer:
@@ -29,9 +22,6 @@ gauntlet:
   bots:
     instrument: GLT
     qty: 5
-    mean-reversion:
-      window: 20
-      band: 0.75
 
 server:
   port: 8082

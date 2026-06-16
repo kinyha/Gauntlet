@@ -4,6 +4,9 @@
 Снаружи — наблюдаемая «арена» (стакан, лента сделок, лидерборд), внутри —
 распределённая event-driven система на Kafka. Подробный спек: [`gauntlet-spec.md`](gauntlet-spec.md).
 
+> **Статус:** работающий вертикальный срез — сквозной поток данных, матчинг и живая
+> арена. Что ещё в работе — см. [«Статус и дальше»](#статус-и-дальше).
+
 ## Архитектура
 
 ```
@@ -16,7 +19,7 @@
 |---|---|---|
 | `common` | — | DTO событий (`Quote/Order/Execution/BookSnapshot`) + константы топиков |
 | `market-feed` | — | генерит синтетические котировки (random walk) → `market-data` |
-| `bots` | 8082 | 3 стратегии (momentum / mean-reversion / random), каждая в своей consumer group |
+| `bots` | 8082 | стратегии momentum / random, каждая в своей consumer group |
 | `matching-engine` | 8081 | order book + price-time матчинг, single-writer per instrument |
 | `dashboard` | 8080 | Thymeleaf + SSE: стакан, лента, лидерборд; журнал сделок в Postgres |
 
@@ -36,6 +39,13 @@
    (пришёл раньше), потом 1 от B (FIFO).
 4. `MARKET BUY 10` при `SELL 3 @ 100` → сделка 3 @ 100, остаток 7 **отменяется**
    (MARKET не ложится в стакан).
+
+## Модель конкурентности матчера
+
+Стакан мутируется **без локов**: ровно один поток касается книги инструмента, что
+гарантируют партиция Kafka (один инструмент → одна партиция → строгий порядок) и
+listener с `concurrency=1`. Последний снапшот публикуется через `volatile`-ссылку
+(copy-on-write), поэтому другие потоки читают консистентную книгу без рваного состояния.
 
 ## Запуск (локально)
 
@@ -58,57 +68,30 @@ start http://localhost:8080
 Живой стакан движка: `http://localhost:8081/actuator/book`.
 Инспекция Kafka (топики, сообщения, consumer groups): `http://localhost:8090` (kafka-ui).
 
-### Модель конкурентности матчера (переключаемая)
-
-Движок умеет работать в двух режимах (`MATCHING_STRATEGY`, по умолчанию `single-writer`):
-
-| Режим | Что делает | Зачем |
-|---|---|---|
-| `single-writer` | стакан мутируется без локов | прод-вариант: порядок гарантирует партиция Kafka + `concurrency=1` |
-| `locked` | каждая операция под `ReentrantLock` | наивный baseline; время ожидания лока пишется в метрику `matching.lock.wait` |
-
-```powershell
-$env:MATCHING_STRATEGY="locked"; ./gradlew :matching-engine:bootRun
-# метрики: http://localhost:8081/actuator/metrics/matching.match
-#          http://localhost:8081/actuator/metrics/matching.lock.wait
-```
-
-Это «учебный приём» под собес: показать contention на `locked`, затем убрать локи
-переходом на single-writer per partition и сравнить latency (`matching.match`).
-
-### Конфиг ботов в Postgres
-
-Параметры стратегий лежат в таблице `bot_config` (`bot_id`, `strategy`, `qty`,
-`params jsonb`, `enabled`) — миграция `V2` (владелец схемы — `dashboard`). Сервис `bots`
-читает её при старте (read-only) и строит стратегии из неё; если БД недоступна — откат
-на дефолты из `application.yml`. Поменять, например, окно SMA можно прямо в БД:
-
-```sql
-UPDATE bot_config SET params = '{"window":"30","band":"1.0"}' WHERE bot_id='mean-reversion';
-```
+Параметры стратегий и фида — в `application.yml` сервисов (`gauntlet.bots.*`,
+`gauntlet.feed.*`). Postgres используется для журнала сделок (`executions`); боты
+конфигурируются из yml.
 
 ## Тесты
 
 ```powershell
-./gradlew :matching-engine:test --tests "*OrderBookTest"   # юнит, без Docker
-./gradlew test                                              # + Testcontainers (нужен Docker)
+./gradlew :matching-engine:test   # юнит-тесты order book (price-time, FIFO, MARKET), без Docker
 ```
 
-Интеграционные тесты (`*IntegrationTest`) поднимают реальную Kafka/Postgres через
-Testcontainers — требуется запущенный Docker.
+## Статус и дальше
 
-> **Известная проблема окружения.** На очень свежих сборках Docker Desktop (движок 29.x)
-> вшитый в Testcontainers 1.20.x клиент `docker-java` не может договориться по API с
-> демоном через named pipe (`/info` отдаёт HTTP 400). При этом `docker compose` и CLI
-> работают, поэтому сквозная проверка делается через `docker-compose up` + запуск
-> сервисов (см. ниже). Обход для Testcontainers: включить в Docker Desktop
-> *Expose daemon on tcp://localhost:2375 without TLS* и задать `DOCKER_HOST=tcp://localhost:2375`.
+**Готово (этот срез):** сквозной поток `market-feed → bots → matching-engine → dashboard`
+через Kafka; price-time матчинг с покрытием юнит-тестами; single-writer движок; живая
+арена (стакан, лента, лидерборд по SSE); журнал сделок в Postgres (идемпотентная вставка
+по `exec_id`).
 
-Контейнерный Postgres вынесен на хостовый порт **5433** (в `docker-compose.yml`), чтобы
-не конфликтовать с локально установленным Postgres на 5432.
-
-## Конфигурация
-
-Адреса инфраструктуры переопределяются переменными окружения:
-`KAFKA_BOOTSTRAP` (по умолчанию `localhost:9092`), `DB_URL` / `DB_USER` / `DB_PASSWORD`.
-Параметры фида и ботов — в их `application.yml` (`gauntlet.feed.*`, `gauntlet.bots.*`).
+**В работе (роадмап):**
+- **Бенчмарк конкурентности:** наивный `locked` (ReentrantLock) рядом с single-writer +
+  Micrometer-метрики (`matching.match`, `matching.lock.wait`) → показать цену contention.
+- **Больше стратегий + тюнинг:** mean-reversion и вынос параметров ботов в Postgres
+  (`bot_config`, jsonb), правка «на лету».
+- **Масштабирование:** несколько инструментов и партиций (сейчас один `GLT`, 1 партиция).
+- **Надёжность:** DLQ / retry-topic, Schema Registry (Avro), транзакции/EOS.
+- **Тесты:** интеграционные на Testcontainers (реальные Kafka + Postgres, end-to-end и
+  проверка идемпотентности).
+- **Дашборд:** графики P&L во времени, история по ботам.
